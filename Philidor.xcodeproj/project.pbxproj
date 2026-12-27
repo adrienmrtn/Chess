@@ -7,27 +7,27 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		AA0000000000000000000001 /* Bobby.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bobby.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000001 /* Philidor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Philidor.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		AA0000000000000000000013 /* Exceptions for "Bobby" folder in "Bobby" target */ = {
+		AA0000000000000000000013 /* Exceptions for "Philidor" folder in "Philidor" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Fonts/LICENSE,
 				Fonts/LICENSE_FONT,
 			);
-			target = AA0000000000000000000006 /* Bobby */;
+			target = AA0000000000000000000006 /* Philidor */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		AA0000000000000000000002 /* Bobby */ = {
+		AA0000000000000000000002 /* Philidor */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				AA0000000000000000000013 /* Exceptions for "Bobby" folder in "Bobby" target */,
+				AA0000000000000000000013 /* Exceptions for "Philidor" folder in "Philidor" target */,
 			);
-			path = Bobby;
+			path = Philidor;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -46,7 +46,7 @@
 		AA0000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000002 /* Bobby */,
+				AA0000000000000000000002 /* Philidor */,
 				AA0000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -54,7 +54,7 @@
 		AA0000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000001 /* Bobby.app */,
+				AA0000000000000000000001 /* Philidor.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -62,9 +62,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		AA0000000000000000000006 /* Bobby */ = {
+		AA0000000000000000000006 /* Philidor */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = AA0000000000000000000012 /* Build configuration list for PBXNativeTarget "Bobby" */;
+			buildConfigurationList = AA0000000000000000000012 /* Build configuration list for PBXNativeTarget "Philidor" */;
 			buildPhases = (
 				AA0000000000000000000007 /* Sources */,
 				AA0000000000000000000003 /* Frameworks */,
@@ -75,13 +75,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				AA0000000000000000000002 /* Bobby */,
+				AA0000000000000000000002 /* Philidor */,
 			);
-			name = Bobby;
+			name = Philidor;
 			packageProductDependencies = (
 			);
-			productName = Bobby;
-			productReference = AA0000000000000000000001 /* Bobby.app */;
+			productName = Philidor;
+			productReference = AA0000000000000000000001 /* Philidor.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -99,7 +99,7 @@
 					};
 				};
 			};
-			buildConfigurationList = AA0000000000000000000010 /* Build configuration list for PBXProject "Bobby" */;
+			buildConfigurationList = AA0000000000000000000010 /* Build configuration list for PBXProject "Philidor" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -115,7 +115,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				AA0000000000000000000006 /* Bobby */,
+				AA0000000000000000000006 /* Philidor */,
 			);
 		};
 /* End PBXProject section */
@@ -200,7 +200,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Bobby;
+				INFOPLIST_KEY_CFBundleDisplayName = Philidor;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -210,7 +210,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vikstudios.bobby;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vikstudios.philidor;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -228,7 +228,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Bobby;
+				INFOPLIST_KEY_CFBundleDisplayName = Philidor;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -238,7 +238,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vikstudios.bobby;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vikstudios.philidor;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -249,7 +249,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		AA0000000000000000000010 /* Build configuration list for PBXProject "Bobby" */ = {
+		AA0000000000000000000010 /* Build configuration list for PBXProject "Philidor" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				AA000000000000000000000A /* Debug */,
@@ -258,7 +258,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		AA0000000000000000000012 /* Build configuration list for PBXNativeTarget "Bobby" */ = {
+		AA0000000000000000000012 /* Build configuration list for PBXNativeTarget "Philidor" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				AA000000000000000000000C /* Debug */,

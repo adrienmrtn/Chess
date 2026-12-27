@@ -1,4 +1,4 @@
-# Bobby
+# Philidor
 
 A chess-learning app for iPhone, written in SwiftUI (iOS 17 and later).
 
@@ -10,22 +10,22 @@ There is no onboarding, no account and no purchase yet. Progress is saved on the
 
 ## Run it
 
-Open `Bobby.xcodeproj` in Xcode 16 or later, choose an iPhone simulator, and press Run. To run on a phone, pick your team under Signing & Capabilities.
+Open `Philidor.xcodeproj` in Xcode 16 or later, choose an iPhone simulator, and press Run. To run on a phone, pick your team under Signing & Capabilities.
 
 ## Layout
 
 | Folder | What it holds |
 | --- | --- |
-| `Bobby/Core` | Rules of chess, puzzles, lessons, progress, the computer opponent. Plain Swift with no interface code. |
-| `Bobby/UI` | Colours, fonts, buttons, the chessboard. |
-| `Bobby/Path`, `Bobby/Play`, `Bobby/Profile` | The screens of the three tabs. |
-| `Bobby/App` | Entry point and the app's state. |
-| `Bobby/Resources/content.json` | All lessons and puzzles. |
-| `Tests/BobbyCoreTests` | Tests of `Bobby/Core`. |
+| `Philidor/Core` | Rules of chess, puzzles, lessons, progress, the computer opponent. Plain Swift with no interface code. |
+| `Philidor/UI` | Colours, fonts, buttons, the chessboard. |
+| `Philidor/Path`, `Philidor/Play`, `Philidor/Profile` | The screens of the three tabs. |
+| `Philidor/App` | Entry point and the app's state. |
+| `Philidor/Resources/content.json` | All lessons and puzzles. |
+| `Tests/PhilidorCoreTests` | Tests of `Philidor/Core`. |
 
 ## Tests
 
-`Bobby/Core` is also a Swift package, so its tests run without Xcode, on macOS or Linux:
+`Philidor/Core` is also a Swift package, so its tests run without Xcode, on macOS or Linux:
 
 ```
 swift test
@@ -37,4 +37,4 @@ They check the move generator against known move counts, that every puzzle can b
 
 - Puzzles: the [Lichess puzzle database](https://database.lichess.org/#puzzles), public domain (CC0).
 - Chess pieces: the "cburnett" set by Colin M.L. Burnett, from Wikimedia Commons, where it is offered under the BSD, GFDL and GPL licences.
-- Font: Figtree, SIL Open Font License (see `Bobby/Fonts`).
+- Font: Figtree, SIL Open Font License (see `Philidor/Fonts`).

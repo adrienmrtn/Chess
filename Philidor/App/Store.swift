@@ -55,7 +55,7 @@ final class Store {
     /// The stop the path should scroll to and pop, after it was just finished.
     var justFinished: String?
 
-    private static let key = "bobby.progress.v1"
+    private static let key = "philidor.progress.v1"
 
     init() {
         guard let url = Bundle.main.url(forResource: "content", withExtension: "json"),

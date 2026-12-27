@@ -1,9 +1,9 @@
 import XCTest
-@testable import BobbyCore
+@testable import PhilidorCore
 
 final class ContentTests: XCTestCase {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    private static let content = try! Curriculum(data: Data(contentsOf: root.appendingPathComponent("../../Bobby/Resources/content.json")))
+    private static let content = try! Curriculum(data: Data(contentsOf: root.appendingPathComponent("../../Philidor/Resources/content.json")))
     /// Number of legal moves in every position of the content, as counted by the chess.js library when the data was exported.
     private static let counts = try! JSONDecoder().decode([String: Int].self, from: Data(contentsOf: root.appendingPathComponent("legal-move-counts.json")))
     private var content: Curriculum { Self.content }
@@ -82,7 +82,7 @@ final class ContentTests: XCTestCase {
 }
 
 final class ProgressTests: XCTestCase {
-    private let content = try! Curriculum(data: Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Bobby/Resources/content.json")))
+    private let content = try! Curriculum(data: Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Philidor/Resources/content.json")))
 
     func testHeartsComeBackEveryTwentyMinutes() {
         var p = Progress()
