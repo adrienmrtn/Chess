@@ -9,10 +9,31 @@ final class ContentTests: XCTestCase {
     private var content: Curriculum { Self.content }
 
     func testShape() {
-        XCTAssertEqual(content.worlds.map(\.name), ["Learn how to play", "Checkmates", "Tactics", "Openings", "Endgames", "Legendary games"])
-        XCTAssertEqual(content.puzzles.count, 200)
-        XCTAssertEqual(content.worlds.flatMap(\.stops).count, 251)
-        XCTAssertEqual(Set(content.worlds.flatMap(\.stops).map(\.id)).count, 251, "stop ids must be unique")
+        XCTAssertEqual(content.worlds.map(\.name), ["Learn how to play", "Checkmates", "Tactics", "Openings", "Endgames", "Legendary games", "Master class"])
+        XCTAssertEqual(content.puzzles.count, 510)
+        XCTAssertEqual(Set(content.puzzles.map(\.id)).count, 510)
+        let stops = content.worlds.flatMap(\.stops)
+        XCTAssertEqual(stops.count, 51 + 102, "51 lessons and 102 blocks of five puzzles")
+        XCTAssertEqual(Set(stops.map(\.id)).count, stops.count, "stop ids must be unique")
+        let sets = content.puzzleUnits.flatMap(\.sets)
+        XCTAssertTrue(sets.allSatisfy { $0.puzzles.count == PuzzleSet.size })
+        XCTAssertEqual(Set(sets.flatMap(\.puzzles).map(\.id)).count, 510, "every puzzle is in exactly one block")
+    }
+
+    func testDifficultyRises() {
+        // Inside a unit, each block is at least as hard as the one before.
+        for unit in content.puzzleUnits {
+            let ratings = unit.sets.flatMap(\.puzzles).map(\.rating)
+            XCTAssertEqual(ratings, ratings.sorted(), unit.title)
+        }
+        // From world to world, the average puzzle gets harder.
+        let averages = content.worlds.compactMap { world -> Double? in
+            let ratings = world.units.flatMap(\.sets).flatMap(\.puzzles).map(\.rating)
+            return ratings.isEmpty ? nil : Double(ratings.reduce(0, +)) / Double(ratings.count)
+        }
+        XCTAssertEqual(averages.count, 6)
+        XCTAssertEqual(averages, averages.sorted())
+        XCTAssertGreaterThan(averages.last!, averages.first! + 500)
     }
 
     func testMoveGeneratorAgreesWithReference() {
@@ -35,6 +56,7 @@ final class ContentTests: XCTestCase {
             }
             XCTAssertEqual(outcome, .solved, puzzle.id)
             XCTAssertTrue(session.isClean)
+            XCTAssertEqual(puzzle.solution.count % 2, 1, "the player makes the last move: \(puzzle.id)")
             if let n = puzzle.mateIn {
                 XCTAssertTrue(session.position.isCheckmate, puzzle.id)
                 XCTAssertEqual(puzzle.solution.count, 2 * n - 1, puzzle.id)
@@ -96,9 +118,12 @@ final class ProgressTests: XCTestCase {
         p.refreshHearts(now: t0.addingTimeInterval(10 * 3600))
         XCTAssertEqual(p.hearts, 5)
         XCTAssertNil(p.nextHeart(now: t0.addingTimeInterval(10 * 3600)))
-        for _ in 0..<9 { p.loseHeart(now: t0.addingTimeInterval(11 * 3600)) }
+        let t1 = t0.addingTimeInterval(11 * 3600)
+        for _ in 0..<9 { p.loseHeart(now: t1) }
         XCTAssertEqual(p.hearts, 0)
-        p.gainHeart(now: t0.addingTimeInterval(11 * 3600))
+        p.refreshHearts(now: t1.addingTimeInterval(19 * 60))
+        XCTAssertEqual(p.hearts, 0, "still waiting")
+        p.refreshHearts(now: t1.addingTimeInterval(20 * 60))
         XCTAssertEqual(p.hearts, 1)
     }
 
@@ -148,11 +173,13 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(s.state(of: w1[0]), .open)
         XCTAssertEqual(s.start, w2[0].id, "the lesson that opens Mate in 1")
         XCTAssertEqual(s.state(of: w2[1]), .locked)
-        XCTAssertEqual(s.states.values.filter { $0 == .now }.count, 5, "one next stop in each later world")
 
-        // A player who already solved a puzzle of a unit is not sent back to its opening lesson.
-        guard case .puzzle(let first) = w2[1] else { return XCTFail("expected a puzzle after the lesson") }
-        p.solved.insert(first.id)
+        XCTAssertEqual(s.states.values.filter { $0 == .now }.count, 6, "one next stop in each later world")
+
+        // A player who already finished a block of a unit is not sent back to its opening lesson.
+        guard case .practice(let first) = w2[1] else { return XCTFail("expected a block of puzzles after the lesson") }
+        XCTAssertEqual(first.id, "m1-1")
+        p.sets.insert(first.id)
         s = content.status(for: p)
         XCTAssertEqual(s.state(of: w2[0]), .open)
         XCTAssertEqual(s.state(of: w2[1]), .done)

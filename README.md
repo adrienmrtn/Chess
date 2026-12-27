@@ -2,11 +2,11 @@
 
 A chess-learning app for iPhone, written in SwiftUI (iOS 17 and later).
 
-- **Path**: six worlds (Learn how to play, Checkmates, Tactics, Openings, Endgames, Legendary games) made of 51 lessons and 200 puzzles, with hearts.
+- **Path**: seven worlds (Learn how to play, Checkmates, Tactics, Openings, Endgames, Legendary games, Master class) made of 51 lessons and 510 puzzles in blocks of five, harder from world to world. Every mistake costs a heart.
 - **Play**: puzzle of the day, a game against the computer (three levels), two players on one phone, and a three-minute puzzle rush.
 - **Profile**: rating, streak, progress in each world, saved puzzles.
 
-There is no onboarding, no account and no purchase yet. Progress is saved on the device.
+There is no onboarding and no account. The offer shown when the hearts run out is a placeholder: no purchase is wired yet. Progress is saved on the device.
 
 ## Run it
 

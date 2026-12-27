@@ -6,6 +6,9 @@ public struct Progress: Codable, Equatable, Sendable {
     /// One heart comes back every 20 minutes.
     public static let heartRefill: TimeInterval = 20 * 60
 
+    /// Blocks of puzzles finished on the path.
+    public var sets: Set<String> = []
+    /// Every puzzle solved at least once.
     public var solved: Set<String> = []
     /// Puzzles on which the first try was wrong: they no longer earn rating points.
     public var failed: Set<String> = []
@@ -29,6 +32,7 @@ public struct Progress: Codable, Equatable, Sendable {
     // Fields added later get their default value when an older save is read.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        sets = try c.decodeIfPresent(Set<String>.self, forKey: .sets) ?? []
         solved = try c.decodeIfPresent(Set<String>.self, forKey: .solved) ?? []
         failed = try c.decodeIfPresent(Set<String>.self, forKey: .failed) ?? []
         lessons = try c.decodeIfPresent(Set<String>.self, forKey: .lessons) ?? []
@@ -48,7 +52,7 @@ public struct Progress: Codable, Equatable, Sendable {
     public func isDone(_ stop: Stop) -> Bool {
         switch stop {
         case .lesson(let l): return lessons.contains(l.id)
-        case .puzzle(let p): return solved.contains(p.id)
+        case .practice(let s): return sets.contains(s.id)
         }
     }
 
@@ -67,11 +71,6 @@ public struct Progress: Codable, Equatable, Sendable {
         refreshHearts(now: now)
         if hearts >= Progress.maxHearts { heartsSince = now }
         hearts = max(0, hearts - 1)
-    }
-
-    public mutating func gainHeart(now: Date = Date()) {
-        refreshHearts(now: now)
-        hearts = min(Progress.maxHearts, hearts + 1)
     }
 
     /// Seconds until the next heart, nil when the hearts are full.
@@ -155,7 +154,7 @@ public struct PathStatus: Sendable {
 
 extension Curriculum {
     /// World 1 goes first and can be skipped. Once it is finished or skipped, each later world advances on its own.
-    /// The lesson that opens a puzzle unit never holds back a player who has already solved a puzzle of that unit.
+    /// The lesson that opens a puzzle unit never holds back a player who has already finished a block of that unit.
     public func status(for progress: Progress) -> PathStatus {
         guard let first = worlds.first else { return PathStatus(states: [:], start: nil, laterWorldsOpen: false) }
         let open = progress.skippedWorld1 || first.stops.allSatisfy(progress.isDone)
@@ -163,7 +162,7 @@ extension Curriculum {
         var start: String?
         for world in worlds {
             var optional: Set<String> = []
-            for unit in world.units where unit.puzzleKind != nil && unit.puzzles.contains(where: { progress.solved.contains($0.id) }) {
+            for unit in world.units where unit.sets.contains(where: { progress.sets.contains($0.id) }) {
                 optional.formUnion(unit.lessons.map(\.id))
             }
             let next: Stop?
