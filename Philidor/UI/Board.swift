@@ -123,12 +123,13 @@ struct BoardView: View {
                         .resizable()
                         .frame(width: cell, height: cell)
                         .offset(origin(of: placed.square, cell: cell))
+                        .frame(width: side, height: side, alignment: .topLeading)
                         .zIndex(model.lastMove.contains(placed.square) ? 1 : 0)
                         .transition(.opacity)
                         .allowsHitTesting(false)
                 }
             }
-            .frame(width: side, height: side)
+            .frame(width: side, height: side, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { tap in
@@ -168,6 +169,7 @@ struct BoardView: View {
             }
             .frame(width: cell, height: cell)
             .offset(origin(of: square, cell: cell))
+            .frame(width: cell * 8, height: cell * 8, alignment: .topLeading)
         }
     }
 

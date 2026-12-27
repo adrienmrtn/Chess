@@ -6,6 +6,8 @@ private struct PathLayout {
         let stop: Stop
         /// Sideways offset from the centre, in points.
         let x: CGFloat
+        /// Sideways offset of the next stop of the unit; 0 after the last one, where the path ends on the cup.
+        let nextX: CGFloat
         /// An illustration beside the stop, on the side the path leaves free.
         let sticker: String?
         var id: String { stop.id }
@@ -26,22 +28,32 @@ private struct PathLayout {
     let sections: [WorldSection]
 
     init(_ content: Curriculum) {
-        let art = ["read", "king", "think", "clock", "castle", "sleep"]
-        var stopsBefore = 0, stickers = 0, shadedUnits = 0
+        // Each world has its own illustrations along the path.
+        let art = [
+            ["w1_pawn", "w1_board", "w1_point", "read"],
+            ["w2_crown", "w2_fallen", "w2_sword", "king"],
+            ["w3_fork", "w3_glass", "w3_target", "w3_bolt", "think"],
+            ["w4_door", "w4_map", "w4_rocket", "castle"],
+            ["w5_hourglass", "w5_promote", "w5_flag", "clock"],
+            ["w6_scroll", "w6_hat", "w6_frame", "w6_laurel"],
+        ]
+        var stopsBefore = 0, shadedUnits = 0
         sections = content.worlds.map { world in
-            WorldSection(world: world, units: world.units.enumerated().map { ui, unit in
+            let worldArt = art[world.id % art.count]
+            var stickers = 0
+            return WorldSection(world: world, units: world.units.enumerated().map { ui, unit in
                 let shade = UnitShade.of(world: world.id, unit: ui, unitsBefore: shadedUnits)
                 if world.id > 0 { shadedUnits += 1 }
                 var lastSticker = -9
+                let xs = unit.stops.indices.map { k in CGFloat((sin(Double(k) * 0.9 + Double(stopsBefore) * 0.7) * 70).rounded()) }
                 let nodes = unit.stops.enumerated().map { k, stop -> Node in
-                    let x = (sin(Double(k) * 0.9 + Double(stopsBefore) * 0.7) * 70).rounded()
                     var sticker: String?
-                    if abs(x) >= 55, k - lastSticker >= 3 {
-                        sticker = art[stickers % art.count]
+                    if abs(xs[k]) >= 55, k - lastSticker >= 3 {
+                        sticker = worldArt[stickers % worldArt.count]
                         stickers += 1
                         lastSticker = k
                     }
-                    return Node(stop: stop, x: CGFloat(x), sticker: sticker)
+                    return Node(stop: stop, x: xs[k], nextX: k + 1 < xs.count ? xs[k + 1] : 0, sticker: sticker)
                 }
                 stopsBefore += unit.stops.count
                 return Unit(unit: unit, number: ui + 1, shade: shade, nodes: nodes)
@@ -83,7 +95,9 @@ private struct PathScroll: View {
     @Environment(Store.self) private var store
 
     var body: some View {
-        let status = store.status
+        // A stop that was just finished is still drawn as unfinished, until `reveal` plays its animation.
+        let shown = shownProgress
+        let status = store.content.status(for: shown)
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -93,17 +107,18 @@ private struct PathScroll: View {
                             .padding(.bottom, 14)
                         ForEach(section.units) { unit in
                             Section {
-                                VStack(spacing: 18) {
+                                VStack(spacing: 0) {
                                     ForEach(unit.nodes) { node in
                                         StopRow(node: node, shade: unit.shade, state: status.state(of: node.stop), isStart: status.start == node.id)
                                             .id(node.id)
                                     }
-                                    Cup(on: unit.unit.stops.allSatisfy(store.progress.isDone))
+                                    Cup(on: unit.unit.stops.allSatisfy(shown.isDone))
+                                        .frame(height: StopRow.height)
                                 }
-                                .padding(.top, 34)
-                                .padding(.bottom, 30)
+                                .padding(.top, 46)
+                                .padding(.bottom, 24)
                             } header: {
-                                UnitHeader(unit: unit, done: unit.unit.stops.filter(store.progress.isDone).count)
+                                UnitHeader(unit: unit, done: unit.unit.stops.filter(shown.isDone).count)
                             }
                         }
                     }
@@ -112,17 +127,36 @@ private struct PathScroll: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .onAppear { scroll(proxy, to: status.start, animated: false) }
+            .onAppear {
+                if store.justFinished != nil { reveal(proxy) } else { scroll(proxy, to: status.start, animated: false) }
+            }
             .onChange(of: store.justFinished) { _, id in
-                guard id != nil else { return }
-                // Let the full-screen activity leave before moving the path.
-                after(0.35) {
-                    scroll(proxy, to: store.status.start ?? id, animated: true)
-                    store.justFinished = nil
-                }
+                if id != nil { reveal(proxy) }
             }
             .onChange(of: store.progress.skippedWorld1) { _, _ in scroll(proxy, to: store.status.start, animated: true) }
         }
+    }
+
+    private var shownProgress: Progress {
+        var shown = store.progress
+        if let id = store.justFinished {
+            shown.solved.remove(id)
+            shown.lessons.remove(id)
+        }
+        return shown
+    }
+
+    /// After a stop is finished: come back to it, turn it gold, run the trail down to the next stop, then move on to that one.
+    private func reveal(_ proxy: ScrollViewProxy) {
+        guard let id = store.justFinished else { return }
+        // Let the full-screen activity leave first.
+        after(0.4) { withAnimation(.gentle) { proxy.scrollTo(id, anchor: .center) } }
+        after(0.9) {
+            guard store.justFinished == id else { return }
+            Haptics.success()
+            withAnimation(.easeInOut(duration: 0.7)) { store.justFinished = nil }
+        }
+        after(1.9) { scroll(proxy, to: store.status.start, animated: true) }
     }
 
     private func scroll(_ proxy: ScrollViewProxy, to id: String?, animated: Bool) {
@@ -201,6 +235,9 @@ private struct UnitHeader: View {
 }
 
 private struct StopRow: View {
+    /// Every stop takes the same height, so the trail can aim at the centre of the next one.
+    static let height: CGFloat = 98
+
     let node: PathLayout.Node
     let shade: UnitShade
     let state: StopState
@@ -210,26 +247,33 @@ private struct StopRow: View {
 
     var body: some View {
         ZStack {
+            // The trail to the next stop: grey, then gold once this stop is done.
+            Trail(from: node.x, to: node.nextX)
+                .stroke(Palette.line, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            Trail(from: node.x, to: node.nextX)
+                .trim(from: 0, to: state == .done ? 1 : 0)
+                .stroke(Palette.yellow, style: StrokeStyle(lineWidth: 12, lineCap: .round))
             if let sticker = node.sticker {
-                Image(sticker).resizable().scaledToFit().frame(width: 112, height: 116)
+                Image(sticker).resizable().scaledToFit().frame(width: 112, height: 112)
                     .frame(maxWidth: .infinity, alignment: node.x > 0 ? .leading : .trailing)
                     .accessibilityHidden(true)
             }
-            VStack(spacing: 8) {
-                if isStart { StartBubble(color: shade.fill) }
-                Button {
-                    if state == .locked { refusals += 1; Haptics.error() } else { store.open(node.stop) }
-                } label: {
-                    StopFace(state: state, shade: shade, isLesson: node.stop.isLesson)
-                }
-                .buttonStyle(StopPress())
-                .modifier(Wobble(count: CGFloat(refusals)))
-                .animation(.linear(duration: 0.3), value: refusals)
-                .accessibilityLabel("\(node.stop.label), \(stateName)")
+            Button {
+                if state == .locked { refusals += 1; Haptics.error() } else { store.open(node.stop) }
+            } label: {
+                StopFace(state: state, shade: shade, isLesson: node.stop.isLesson)
+            }
+            .buttonStyle(StopPress())
+            .modifier(Wobble(count: CGFloat(refusals)))
+            .animation(.linear(duration: 0.3), value: refusals)
+            .accessibilityLabel("\(node.stop.label), \(stateName)")
+            .overlay(alignment: .top) {
+                if isStart { StartBubble(color: shade.fill).fixedSize().offset(y: -46) }
             }
             .offset(x: node.x)
         }
         .frame(maxWidth: .infinity)
+        .frame(height: StopRow.height)
     }
 
     private var stateName: String {
@@ -239,6 +283,21 @@ private struct StopRow: View {
         case .open: return "open"
         case .locked: return "locked"
         }
+    }
+}
+
+/// The curved line from the centre of one stop down to the centre of the next.
+private struct Trail: Shape {
+    /// Sideways offsets of the two stops from the centre of the path.
+    let from: CGFloat
+    let to: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let start = CGPoint(x: rect.midX + from, y: rect.midY), end = CGPoint(x: rect.midX + to, y: rect.midY + rect.height)
+        var path = Path()
+        path.move(to: start)
+        path.addCurve(to: end, control1: CGPoint(x: start.x, y: rect.maxY), control2: CGPoint(x: end.x, y: rect.maxY))
+        return path
     }
 }
 
@@ -266,9 +325,10 @@ private struct StopFace: View {
                 .foregroundStyle(ink)
         }
         .frame(width: 72, height: 66)
-        .padding(state == .now ? 8 : 0)
-        .overlay { if state == .now { Ellipse().strokeBorder(Palette.line, lineWidth: 4).padding(.bottom, -7) } }
         .padding(.bottom, 7)
+        // A white halo keeps the trail from touching the button; the next stop also gets a ring.
+        .background(Ellipse().fill(Palette.bg).padding(-7))
+        .overlay { if state == .now { Ellipse().strokeBorder(Palette.line, lineWidth: 4).padding(-7) } }
     }
 }
 
@@ -308,6 +368,7 @@ private struct Cup: View {
             .background(RoundedRectangle(cornerRadius: 20).fill(on ? Palette.yellow : Palette.card))
             .background(RoundedRectangle(cornerRadius: 20).fill(on ? Palette.yellowDark : Palette.lip).offset(y: 5))
             .padding(.bottom, 5)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Palette.bg).padding(-6))
             .accessibilityLabel(on ? "Unit complete" : "Unit not finished yet")
     }
 }
