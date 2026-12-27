@@ -205,15 +205,3 @@ private struct Pulse: View {
             .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { on = true } }
     }
 }
-
-/// Shakes a view sideways each time `count` goes up by one.
-private struct Shake: GeometryEffect {
-    var count: CGFloat
-    var animatableData: CGFloat {
-        get { count }
-        set { count = newValue }
-    }
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(translationX: 7 * sin(count * .pi * 4), y: 0))
-    }
-}

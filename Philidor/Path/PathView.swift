@@ -36,6 +36,7 @@ private struct PathLayout {
             ["w4_door", "w4_map", "w4_rocket", "castle"],
             ["w5_hourglass", "w5_promote", "w5_flag", "clock"],
             ["w6_scroll", "w6_hat", "w6_frame", "w6_laurel"],
+            ["w7_summit", "w7_fire", "w7_medal", "trophy"],
         ]
         var stopsBefore = 0, shadedUnits = 0
         sections = content.worlds.map { world in
@@ -93,6 +94,9 @@ struct PathView: View {
 private struct PathScroll: View {
     let layout: PathLayout
     @Environment(Store.self) private var store
+    /// The stop whose completion is being played, and how far the animation is: 1 the stop turns gold, 2 the trail runs down.
+    @State private var staged: String?
+    @State private var stage = 0
 
     var body: some View {
         // A stop that was just finished is still drawn as unfinished, until `reveal` plays its animation.
@@ -109,7 +113,11 @@ private struct PathScroll: View {
                             Section {
                                 VStack(spacing: 0) {
                                     ForEach(unit.nodes) { node in
-                                        StopRow(node: node, shade: unit.shade, state: status.state(of: node.stop), isStart: status.start == node.id)
+                                        let celebrated = node.id == staged && stage >= 1
+                                        let state = celebrated ? StopState.done : status.state(of: node.stop)
+                                        StopRow(node: node, shade: unit.shade, state: state,
+                                                trailFilled: node.id == staged ? stage >= 2 : state == .done,
+                                                isStart: status.start == node.id && !celebrated)
                                             .id(node.id)
                                     }
                                     Cup(on: unit.unit.stops.allSatisfy(shown.isDone))
@@ -146,17 +154,32 @@ private struct PathScroll: View {
         return shown
     }
 
-    /// After a stop is finished: come back to it, turn it gold, run the trail down to the next stop, then move on to that one.
+    /// After a stop is finished: come back to it, turn it gold, run the trail down to the next stop, then unlock that one.
     private func reveal(_ proxy: ScrollViewProxy) {
-        guard let id = store.justFinished else { return }
+        guard let id = store.justFinished, staged == nil else { return }
+        staged = id
+        stage = 0
         // Let the full-screen activity leave first.
-        after(0.4) { withAnimation(.gentle) { proxy.scrollTo(id, anchor: .center) } }
-        after(0.9) {
-            guard store.justFinished == id else { return }
+        after(0.5) { withAnimation(.gentle) { proxy.scrollTo(id, anchor: .center) } }
+        after(1.2) {
+            stage = 1
             Haptics.success()
-            withAnimation(.easeInOut(duration: 0.7)) { store.justFinished = nil }
         }
-        after(1.9) { scroll(proxy, to: store.status.start, animated: true) }
+        after(1.9) { stage = 2 }
+        after(3.4) {
+            // The real progress takes over: the stop stays gold, and the next one pops open.
+            store.justFinished = nil
+            staged = nil
+            stage = 0
+            Haptics.press()
+        }
+        after(4.4) {
+            scroll(proxy, to: store.status.start, animated: true)
+            if let notice = store.noticeAfterReveal {
+                store.noticeAfterReveal = nil
+                store.notice = notice
+            }
+        }
     }
 
     private func scroll(_ proxy: ScrollViewProxy, to id: String?, animated: Bool) {
@@ -241,9 +264,12 @@ private struct StopRow: View {
     let node: PathLayout.Node
     let shade: UnitShade
     let state: StopState
+    let trailFilled: Bool
     let isStart: Bool
     @Environment(Store.self) private var store
     @State private var refusals = 0
+    @State private var scale: CGFloat = 1
+    @State private var bursts = 0
 
     var body: some View {
         ZStack {
@@ -251,29 +277,43 @@ private struct StopRow: View {
             Trail(from: node.x, to: node.nextX)
                 .stroke(Palette.line, style: StrokeStyle(lineWidth: 12, lineCap: .round))
             Trail(from: node.x, to: node.nextX)
-                .trim(from: 0, to: state == .done ? 1 : 0)
+                .trim(from: 0, to: trailFilled ? 1 : 0)
                 .stroke(Palette.yellow, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .animation(.easeInOut(duration: 1.3), value: trailFilled)
             if let sticker = node.sticker {
                 Image(sticker).resizable().scaledToFit().frame(width: 112, height: 112)
                     .frame(maxWidth: .infinity, alignment: node.x > 0 ? .leading : .trailing)
                     .accessibilityHidden(true)
             }
+            if bursts > 0 { Burst(color: state == .done ? Palette.yellow : shade.fill).id(bursts).offset(x: node.x) }
             Button {
                 if state == .locked { refusals += 1; Haptics.error() } else { store.open(node.stop) }
             } label: {
                 StopFace(state: state, shade: shade, isLesson: node.stop.isLesson)
             }
             .buttonStyle(StopPress())
+            .scaleEffect(scale)
             .modifier(Wobble(count: CGFloat(refusals)))
             .animation(.linear(duration: 0.3), value: refusals)
             .accessibilityLabel("\(node.stop.label), \(stateName)")
             .overlay(alignment: .top) {
-                if isStart { StartBubble(color: shade.fill).fixedSize().offset(y: -46) }
+                if isStart { StartBubble(color: shade.fill).fixedSize().offset(y: -46).transition(.scale.combined(with: .opacity)) }
             }
+            .animation(.spring(response: 0.5, dampingFraction: 0.6), value: isStart)
             .offset(x: node.x)
         }
         .frame(maxWidth: .infinity)
         .frame(height: StopRow.height)
+        .onChange(of: state) { old, new in
+            // Finishing a stop, or unlocking the next one, makes it pop.
+            if new == .done || (new == .now && old == .locked) { pop() }
+        }
+    }
+
+    private func pop() {
+        bursts += 1
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { scale = 1.4 }
+        after(0.3) { withAnimation(.spring(response: 0.55, dampingFraction: 0.4)) { scale = 1 } }
     }
 
     private var stateName: String {
@@ -283,6 +323,30 @@ private struct StopRow: View {
         case .open: return "open"
         case .locked: return "locked"
         }
+    }
+}
+
+/// Two rings that spread out and fade behind a stop that pops.
+private struct Burst: View {
+    let color: Color
+    @State private var out = false
+
+    var body: some View {
+        ZStack {
+            Ellipse().stroke(color, style: StrokeStyle(lineWidth: out ? 1 : 10))
+                .frame(width: 80, height: 74)
+                .scaleEffect(out ? 2.6 : 0.8)
+                .opacity(out ? 0 : 0.9)
+                .animation(.easeOut(duration: 0.9), value: out)
+            Ellipse().stroke(color, style: StrokeStyle(lineWidth: out ? 1 : 6))
+                .frame(width: 80, height: 74)
+                .scaleEffect(out ? 1.9 : 0.8)
+                .opacity(out ? 0 : 0.7)
+                .animation(.easeOut(duration: 0.9).delay(0.18), value: out)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { out = true }
     }
 }
 
@@ -360,6 +424,7 @@ private struct StartBubble: View {
 
 private struct Cup: View {
     let on: Bool
+    @State private var scale: CGFloat = 1
     var body: some View {
         Image(systemName: "trophy.fill")
             .font(.system(size: 28))
@@ -369,6 +434,12 @@ private struct Cup: View {
             .background(RoundedRectangle(cornerRadius: 20).fill(on ? Palette.yellowDark : Palette.lip).offset(y: 5))
             .padding(.bottom, 5)
             .background(RoundedRectangle(cornerRadius: 24).fill(Palette.bg).padding(-6))
+            .scaleEffect(scale)
+            .onChange(of: on) { _, on in
+                guard on else { return }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { scale = 1.5 }
+                after(0.3) { withAnimation(.spring(response: 0.6, dampingFraction: 0.4)) { scale = 1 } }
+            }
             .accessibilityLabel(on ? "Unit complete" : "Unit not finished yet")
     }
 }

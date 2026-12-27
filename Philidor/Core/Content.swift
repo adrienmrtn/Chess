@@ -10,14 +10,14 @@ public struct Puzzle: Codable, Identifiable, Hashable, Sendable {
     public let last: String
     public let solution: [String]
     public let rating: Int
-    /// Which unit of the path the puzzle belongs to: "m1", "m2", "m3", "fork", "pin", "skewer", "disc", "defl" or "end".
+    /// Which unit of the path the puzzle belongs to: "m1", "fork", "end", "exam"…
     public let kind: String
     public let theme: String
 
     enum CodingKeys: String, CodingKey { case id, fen, last, solution = "sol", rating, kind, theme }
 
     public var turn: PieceColor { fen.split(separator: " ").dropFirst().first == "b" ? .black : .white }
-    /// 1, 2 or 3 for a "mate in N" puzzle, nil for the others.
+    /// The N of a "mate in N" puzzle, nil for the others.
     public var mateIn: Int? { kind.hasPrefix("m") ? Int(kind.dropFirst()) : nil }
     public var title: String {
         mateIn.map { "\(turn.name) to play and mate in \($0)" } ?? "\(turn.name) to play and win"
@@ -63,22 +63,37 @@ public struct Lesson: Codable, Identifiable, Hashable, Sendable {
 
 // MARK: - The path
 
+/// A block of puzzles solved in one go: one stop of the path.
+public struct PuzzleSet: Identifiable, Hashable, Sendable {
+    public static let size = 5
+
+    /// "m1-3": the unit's kind and the block's number.
+    public let id: String
+    /// The unit's title, for example "Mate in 1".
+    public let title: String
+    /// Position of the block in its unit, from 1.
+    public let number: Int
+    /// How many blocks the unit has.
+    public let count: Int
+    public let puzzles: [Puzzle]
+}
+
 /// One stop of the path.
 public enum Stop: Identifiable, Hashable, Sendable {
     case lesson(Lesson)
-    case puzzle(Puzzle)
+    case practice(PuzzleSet)
 
     public var id: String {
         switch self {
         case .lesson(let l): return l.id
-        case .puzzle(let p): return p.id
+        case .practice(let s): return s.id
         }
     }
     public var isLesson: Bool { if case .lesson = self { return true } else { return false } }
     public var label: String {
         switch self {
         case .lesson(let l): return "Lesson: \(l.title)"
-        case .puzzle(let p): return "Puzzle: \(p.title)"
+        case .practice(let s): return "\(s.title), puzzles \(s.number) of \(s.count)"
         }
     }
 }
@@ -87,13 +102,14 @@ public struct PathUnit: Identifiable, Hashable, Sendable {
     public let id: String
     public let title: String
     public let text: String
-    /// Illustration shown when the unit is finished (puzzle units only).
+    /// Illustration shown when the unit is finished.
     public let img: String?
     public let puzzleKind: String?
     public let lessons: [Lesson]
-    public let puzzles: [Puzzle]
-    /// Lessons first, then the unit's puzzles from easiest to hardest.
-    public var stops: [Stop] { lessons.map(Stop.lesson) + puzzles.map(Stop.puzzle) }
+    /// The unit's puzzles from easiest to hardest, in blocks of five.
+    public let sets: [PuzzleSet]
+    /// Lessons first, then the blocks of puzzles.
+    public var stops: [Stop] { lessons.map(Stop.lesson) + sets.map(Stop.practice) }
 }
 
 public struct World: Identifiable, Hashable, Sendable {
@@ -120,14 +136,20 @@ public struct Curriculum: Sendable {
         let byKind = Dictionary(grouping: raw.puzzles, by: \.kind)
         worlds = raw.worlds.enumerated().map { wi, w in
             World(id: wi, name: w.name, img: w.img, text: w.text, units: w.units.enumerated().map { ui, u in
-                PathUnit(id: "\(wi)-\(ui)", title: u.title, text: u.text, img: u.img, puzzleKind: u.puzzleKind, lessons: u.lessons,
-                         puzzles: (u.puzzleKind.flatMap { byKind[$0] } ?? []).sorted { $0.rating < $1.rating })
+                let sorted = (u.puzzleKind.flatMap { byKind[$0] } ?? []).sorted { $0.rating < $1.rating }
+                let starts = Array(stride(from: 0, to: sorted.count, by: PuzzleSet.size))
+                let sets = starts.enumerated().map { n, start in
+                    PuzzleSet(id: "\(u.puzzleKind ?? "")-\(n + 1)", title: u.title, number: n + 1, count: starts.count,
+                              puzzles: Array(sorted[start..<min(start + PuzzleSet.size, sorted.count)]))
+                }
+                return PathUnit(id: "\(wi)-\(ui)", title: u.title, text: u.text, img: u.img, puzzleKind: u.puzzleKind, lessons: u.lessons, sets: sets)
             })
         }
     }
 
     public var puzzleUnits: [PathUnit] { worlds.flatMap(\.units).filter { $0.puzzleKind != nil } }
     public func unit(of puzzle: Puzzle) -> PathUnit? { puzzleUnits.first { $0.puzzleKind == puzzle.kind } }
+    public func unit(of set: PuzzleSet) -> PathUnit? { puzzleUnits.first { $0.sets.contains { $0.id == set.id } } }
     public func world(of stop: Stop) -> World? { worlds.first { $0.stops.contains { $0.id == stop.id } } }
     public func puzzle(id: String) -> Puzzle? { puzzles.first { $0.id == id } }
 }

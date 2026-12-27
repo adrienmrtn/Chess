@@ -3,15 +3,18 @@ import Observation
 
 /// A full-screen activity opened on top of the tabs.
 enum Activity: Identifiable {
-    /// `practice` replays a solved puzzle to earn a heart back: it costs no heart and no rating.
-    case puzzle(Puzzle, practice: Bool)
+    /// A block of puzzles from the path.
+    case practice(PuzzleSet)
+    /// One puzzle on its own: the puzzle of the day, or a saved one.
+    case puzzle(Puzzle)
     case lesson(Lesson)
     case game(GameSetup)
     case rush
 
     var id: String {
         switch self {
-        case .puzzle(let p, let practice): return "puzzle-\(p.id)-\(practice)"
+        case .practice(let s): return "set-\(s.id)"
+        case .puzzle(let p): return "puzzle-\(p.id)"
         case .lesson(let l): return "lesson-\(l.id)"
         case .game(let s): return "game-\(s.id)"
         case .rush: return "rush"
@@ -52,8 +55,12 @@ final class Store {
     var progress: Progress { didSet { save() } }
     var activity: Activity?
     var notice: Notice?
-    /// The stop the path should scroll to and pop, after it was just finished.
+    /// The stop that was just finished: the path still draws it unfinished, then plays its animation and clears this.
     var justFinished: String?
+    /// A sheet to show once the path has played that animation.
+    var noticeAfterReveal: Notice?
+    /// Counts the hearts lost, so the screens can play the animation.
+    private(set) var heartLosses = 0
 
     private static let key = "philidor.progress.v1"
 
@@ -82,54 +89,69 @@ final class Store {
         return content.puzzles[day % content.puzzles.count]
     }
 
+    // MARK: Hearts
+
+    /// Every stop of the path and every single puzzle needs at least one heart. Without one, the paywall opens instead.
+    private func hasHeart() -> Bool {
+        progress.refreshHearts()
+        if progress.hearts == 0 { notice = .hearts }
+        return progress.hearts > 0
+    }
+
+    /// A mistake: one heart less. Returns how many are left.
+    @discardableResult
+    func loseHeart() -> Int {
+        progress.loseHeart()
+        heartLosses += 1
+        Haptics.error()
+        return progress.hearts
+    }
+
+    /// The last heart is gone: leave the activity and show the paywall.
+    func outOfHearts() {
+        activity = nil
+        after(0.45) { self.notice = .hearts }
+    }
+
     // MARK: Opening stops
 
     func open(_ stop: Stop) {
+        guard hasHeart() else { return }
         switch stop {
         case .lesson(let lesson): activity = .lesson(lesson)
-        case .puzzle(let puzzle): open(puzzle)
+        case .practice(let set): activity = .practice(set)
         }
     }
 
-    /// A puzzle never solved needs at least one heart.
     func open(_ puzzle: Puzzle) {
-        progress.refreshHearts()
-        if !progress.solved.contains(puzzle.id) && progress.hearts == 0 { notice = .hearts }
-        else { activity = .puzzle(puzzle, practice: false) }
-    }
-
-    /// Replays a solved puzzle (or the easiest one, if none is solved yet) to earn a heart.
-    func practice() {
-        let solved = content.puzzles.filter { progress.solved.contains($0.id) }
-        guard let puzzle = solved.randomElement() ?? content.puzzles.min(by: { $0.rating < $1.rating }) else { return }
-        activity = .puzzle(puzzle, practice: true)
+        guard hasHeart() else { return }
+        activity = .puzzle(puzzle)
     }
 
     // MARK: Finishing stops
 
-    /// Closes the current activity, then shows `notice` once the screen has gone.
-    func close(then notice: Notice? = nil) {
-        activity = nil
-        guard let notice else { return }
-        after(0.45) { self.notice = notice }
-    }
+    func close() { activity = nil }
 
     func finish(_ lesson: Lesson) {
         let fresh = !progress.lessons.contains(lesson.id)
         progress.lessons.insert(lesson.id)
         progress.markDay()
-        if fresh { justFinished = lesson.id }
-        let world = content.world(of: .lesson(lesson))
-        close(then: fresh ? world.flatMap { $0.stops.allSatisfy(progress.isDone) ? .worldComplete($0) : nil } : nil)
+        if fresh { finished(.lesson(lesson), unit: nil) }
+        close()
     }
 
-    /// Called when the player leaves a puzzle. `wasSolved` is its state when it was opened.
-    func leave(_ puzzle: Puzzle, wasSolved: Bool) {
-        let fresh = !wasSolved && progress.solved.contains(puzzle.id)
-        if fresh { justFinished = puzzle.id }
-        var notice: Notice?
-        if fresh, let world = content.world(of: .puzzle(puzzle)), world.stops.allSatisfy(progress.isDone) { notice = .worldComplete(world) }
-        else if fresh, let unit = content.unit(of: puzzle), unit.stops.allSatisfy(progress.isDone) { notice = .unitComplete(unit) }
-        close(then: notice)
+    func finish(_ set: PuzzleSet) {
+        let fresh = !progress.sets.contains(set.id)
+        progress.sets.insert(set.id)
+        progress.markDay()
+        if fresh { finished(.practice(set), unit: content.unit(of: set)) }
+        close()
+    }
+
+    /// A stop done for the first time: the path will celebrate it, then say so if a unit or a world is complete.
+    private func finished(_ stop: Stop, unit: PathUnit?) {
+        justFinished = stop.id
+        if let world = content.world(of: stop), world.stops.allSatisfy(progress.isDone) { noticeAfterReveal = .worldComplete(world) }
+        else if let unit, unit.stops.allSatisfy(progress.isDone) { noticeAfterReveal = .unitComplete(unit) }
     }
 }

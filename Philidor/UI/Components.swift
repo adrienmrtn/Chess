@@ -101,16 +101,17 @@ struct TagPill: View {
 struct ProgressTrack: View {
     let value: Double
     var tint: Color = Palette.blue
+    var height: CGFloat = 8
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.line)
                 Capsule().fill(tint)
-                    .frame(width: value <= 0 ? 0 : max(8, geo.size.width * min(1, value)))
+                    .frame(width: value <= 0 ? 0 : max(height, geo.size.width * min(1, value)))
             }
         }
-        .frame(height: 8)
-        .animation(.gentle, value: value)
+        .frame(height: height)
+        .animation(.spring(response: 0.6, dampingFraction: 0.75), value: value)
     }
 }
 
@@ -140,12 +141,28 @@ struct HeartsChip: View {
                 .font(.figtree(14, .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Palette.ink)
+                .contentTransition(.numericText())
         }
         .padding(.horizontal, 12)
         .frame(height: 36)
         .background(Capsule().fill(Palette.card))
+        // The chip shakes each time the count changes.
+        .modifier(Shake(count: CGFloat(hearts)))
+        .animation(.linear(duration: 0.45), value: hearts)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(hearts) of \(Progress.maxHearts) hearts")
+    }
+}
+
+/// Shakes a view sideways each time `count` changes by one.
+struct Shake: GeometryEffect {
+    var count: CGFloat
+    var animatableData: CGFloat {
+        get { count }
+        set { count = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 7 * sin(count * .pi * 4), y: 0))
     }
 }
 
@@ -171,16 +188,17 @@ struct StatusBar: View {
     }
 }
 
-/// Top bar of a full-screen activity: back button, progress, then whatever the screen adds.
+/// Top bar of a full-screen activity: back button, progress (when there is more than one step), then whatever the screen adds.
 struct ActivityBar<Trailing: View>: View {
-    let progress: Double
+    /// nil hides the bar: a single exercise has no progress to show.
+    let progress: Double?
     let onBack: () -> Void
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: 12) {
-            IconButton(systemName: "chevron.left", label: "Back", action: onBack)
-            ProgressTrack(value: progress)
+            IconButton(systemName: "xmark", label: "Close", action: onBack)
+            if let progress { ProgressTrack(value: progress, tint: Palette.green, height: 14) } else { Spacer() }
             trailing
         }
         .padding(.horizontal, 16)

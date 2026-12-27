@@ -29,7 +29,8 @@ struct RootView: View {
         .fullScreenCover(item: $store.activity) { activity in
             Group {
                 switch activity {
-                case .puzzle(let puzzle, let practice): PuzzleView(puzzle: puzzle, practice: practice)
+                case .practice(let set): PracticeView(block: set)
+                case .puzzle(let puzzle): PracticeView(puzzle: puzzle)
                 case .lesson(let lesson): LessonView(lesson: lesson)
                 case .game(let setup): GameView(setup: setup)
                 case .rush: RushView()
