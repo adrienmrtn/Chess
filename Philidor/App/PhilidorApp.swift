@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct BobbyApp: App {
+struct PhilidorApp: App {
     @State private var store = Store()
 
     init() { FontRegistrar.registerAll() }

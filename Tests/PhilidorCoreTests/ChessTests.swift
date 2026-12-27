@@ -1,5 +1,5 @@
 import XCTest
-@testable import BobbyCore
+@testable import PhilidorCore
 
 final class ChessTests: XCTestCase {
     /// Counts the positions reachable in `depth` moves: the standard check of a move generator.
